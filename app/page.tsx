@@ -17,9 +17,9 @@ export default function About() {
         <a href="https://mindandmachines.co.uk" target="_blank">
           philosophy of AI group
         </a>
-        . I worked in VC, data science and try to <Link href="/writing">write</Link>{" "}
-        often. Currently, I&apos;m trying to design epistemic frameworks to model
-        intelligent agency for my dissertation.
+        . I&apos;ve worked in venture capital, data science and I like{" "}
+        <Link href="/writing">writing</Link>. Currently, I&apos;m trying to build epistemic
+        models of intelligent agency for my dissertation.
       </p>
       <p>
         Wanna chat?{" "}
