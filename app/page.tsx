@@ -20,7 +20,7 @@ export default function About() {
         <a href="https://mindandmachines.co.uk" target="_blank">
           philosophy of AI group
         </a>
-        . I&apos;ve worked in venture capital, data science and I like{" "}
+        . I&apos;ve worked in venture, data science and I like{" "}
         <Link href="/writing">writing</Link> on cool topics. Currently, I&apos;m trying to build epistemic
         models of intelligent agency for my dissertation.
       </p>
