@@ -5,6 +5,7 @@ export const site = {
   email: "siddharthg0812@gmail.com",
   location: "Delhi",
   substack: "https://sid081205.substack.com",
+  github: "https://github.com/sid-081205",
   links: [
     { label: "LinkedIn", href: "https://www.linkedin.com/in/sid0812/" },
     { label: "GitHub", href: "https://github.com/sid-081205" },

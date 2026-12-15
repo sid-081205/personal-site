@@ -226,6 +226,18 @@ hr { border: 0; border-top: 1px solid var(--rule); margin: 24px 0 var(--space-it
 .projects p { margin: 2px 0 0; color: var(--subtle); }
 .projects li:last-child { margin-bottom: 0; }
 
+.projects li:has(> .project) { margin: 0 0 4px; }
+.projects a.project { position: relative; isolation: isolate; display: block; margin: 0 -12px; padding: 10px 12px; border-radius: 8px; font-weight: 400; color: inherit; text-decoration: none; transition: opacity 0.25s ease; }
+.project::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--code-paper); opacity: 0; transform: scale(0.96); transition: opacity 0.25s ease, transform 0.25s ease; }
+.project-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.project .arrow { font-size: 12px; opacity: 0; transform: translate(-4px, 4px); transition: opacity 0.25s ease, transform 0.25s ease; }
+.projects a.project p { margin: 2px 0 0; }
+.projects:has(.project:hover) .project:not(:hover) { opacity: 0.4; }
+.project:hover::before { opacity: 1; transform: scale(1); }
+.project:hover .arrow { opacity: 1; transform: translate(0, 0); }
+.project:hover p { color: var(--ink); }
+.project p { transition: color 0.25s ease; }
+
 
 /* Posts */
 .post-header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin: 0 0 16px; }

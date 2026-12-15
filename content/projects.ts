@@ -5,17 +5,6 @@ export const projects = [
     description: "Your schedule affects your health; tempo shows you how.",
   },
   {
-    name: "stagely",
-    href: "https://github.com/sid-081205/staged",
-    description:
-      "Real estate staging needs to be more efficient. Developed using an agentic loop. 20 people paid me for this.",
-  },
-  {
-    name: "fire ai",
-    href: "https://github.com/sid-081205/fire-ai",
-    description: "Predicts stubble burning fires across north India using satellites.",
-  },
-  {
     name: "flowchain",
     href: "https://github.com/sid-081205/flowchain",
     description: "Crypto voice agent for Neo blockchain transactions.",
