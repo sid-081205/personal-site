@@ -206,10 +206,7 @@ hr { border: 0; border-top: 1px solid var(--rule); margin: 24px 0 var(--space-it
   font-family: -apple-system, BlinkMacSystemFont, var(--font-inter), system-ui, sans-serif;
 }
 .location .place { color: var(--ink); font-variant-numeric: tabular-nums; }
-.location-dot { margin-right: 8px; position: relative; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
-.location-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ink); animation: ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite; }
-@keyframes ping { 0% { transform: scale(1); opacity: 0.35; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .location-dot::after { animation: none; } }
+.location-dot { margin-right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
 
 
 .post-list > a, .post-list .row { display: flex; align-items: flex-start; margin: 0 0 8px; }
@@ -219,6 +216,11 @@ hr { border: 0; border-top: 1px solid var(--rule); margin: 24px 0 var(--space-it
 .post-list time, .post-list .author { white-space: nowrap; line-height: 1.6; font-size: 12px; color: var(--subtle); font-variant-numeric: tabular-nums; transition: color 0.15s; padding-top: 1px; }
 .post-list > a:hover .rule { border-color: var(--link); }
 .post-list > a:hover time, .post-list > a:hover .author { color: var(--link); }
+
+.post-list > a { position: relative; isolation: isolate; margin: 0 -12px; padding: 4px 12px; border-radius: 8px; transition: opacity 0.25s ease; }
+.post-list > a::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--code-paper); opacity: 0; transform: scale(0.96); transition: opacity 0.25s ease, transform 0.25s ease; }
+.post-list > a:hover::before { opacity: 1; transform: scale(1); }
+.post-list:has(> a:hover) > a:not(:hover) { opacity: 0.4; }
 
 .projects { list-style: none; padding: 0; margin: 0; }
 .projects li { margin: 0 0 var(--space-item); }

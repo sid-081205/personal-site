@@ -11,7 +11,7 @@ export function Header() {
 
   useEffect(() => {
     const stored = document.documentElement.dataset.theme as "light" | "dark" | undefined;
-    setTheme(stored ?? "light");
+    setTheme(stored ?? "dark");
   }, []);
 
   function toggle() {

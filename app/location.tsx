@@ -21,7 +21,12 @@ export function Location() {
           .join(""),
       );
       frame++;
-      if (settled < place.length) timer = setTimeout(tick, 40);
+      if (settled < place.length) {
+        timer = setTimeout(tick, 40);
+      } else {
+        frame = 0;
+        timer = setTimeout(tick, 10000);
+      }
     };
     timer = setTimeout(tick, 900);
     return () => clearTimeout(timer);

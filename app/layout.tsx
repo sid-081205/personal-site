@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   alternates: { types: { "application/rss+xml": "/rss.xml" } },
 };
 
-const themeScript = `(function(){var d=document.documentElement;try{var t=localStorage.getItem("theme");if(t)d.dataset.theme=t}catch(e){}d.classList.add("first-load");setTimeout(function(){d.classList.remove("first-load")},2400)})()`;
+const themeScript = `(function(){var d=document.documentElement;var t="dark";try{t=localStorage.getItem("theme")||t}catch(e){}d.dataset.theme=t;d.classList.add("first-load");setTimeout(function(){d.classList.remove("first-load")},2400)})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
