@@ -3,7 +3,7 @@ import { site } from "@/site.config";
 import { Location } from "./location";
 
 const gmailCompose = `https://mail.google.com/mail/?view=cm&fs=1&to=${site.email}`;
-const coffeeMail = `mailto:${site.email}?subject=Coffee%3F`;
+const hiMail = `mailto:${site.email}?subject=Hi%21`;
 
 export default function About() {
   return (
@@ -22,11 +22,7 @@ export default function About() {
         models of intelligent agency for my dissertation.
       </p>
       <p>
-        Wanna chat?{" "}
-        <a href={coffeeMail}>
-          Coffee&apos;s on me
-        </a>
-        .
+        Wanna chat? Say <a href={hiMail}>hi</a>.
       </p>
       <hr />
       <div className="socials">
