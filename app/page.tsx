@@ -18,7 +18,7 @@ export default function About() {
           philosophy of AI group
         </a>
         . I&apos;ve worked in venture capital, data science and I like{" "}
-        <Link href="/writing">writing</Link>. Currently, I&apos;m trying to build epistemic
+        <Link href="/writing">writing</Link> on cool topics. Currently, I&apos;m trying to build epistemic
         models of intelligent agency for my dissertation.
       </p>
       <p>
