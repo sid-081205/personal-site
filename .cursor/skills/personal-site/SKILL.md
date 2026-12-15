@@ -30,7 +30,8 @@ public/                 Images (avatar is public/sid-cartoon.png)
 | `name`, `description` | Header name, page titles, meta description |
 | `url` | Canonical URL and RSS links (`https://heyitssid.com`) |
 | `email` | Footer "Email" (Gmail compose) and "Say hi" (mailto, subject `Hi!`) |
-| `location` | "Currently in …" on the about page; the name re-scrambles every 10s |
+| `location` | "Currently in …" on the about page before the first `locationSchedule` date; the name re-scrambles every 10s |
+| `locationSchedule` | Dated places (`{ from: "YYYY-MM-DD", place }`); each applies from its date until the next. Picked by the visitor's local date in the browser (`lib/location.ts`), and the about page revalidates hourly, so no redeploy is needed when a date passes |
 | `substack`, `github` | Writing feed / "Read more on Substack"; "See more on GitHub" on projects |
 | `links` | Footer links on the about page, in order |
 | `nav` | Nav entries, in order; commented-out entries are hidden pages |

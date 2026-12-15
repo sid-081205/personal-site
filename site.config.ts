@@ -4,6 +4,12 @@ export const site = {
   url: "https://heyitssid.com",
   email: "siddharthg0812@gmail.com",
   location: "Delhi",
+  // Each entry applies from its date (visitor's local day) until the next one.
+  locationSchedule: [
+    { from: "2026-12-30", place: "London" },
+    { from: "2027-03-28", place: "Dubai" },
+    { from: "2027-04-06", place: "London" },
+  ],
   substack: "https://sid081205.substack.com",
   github: "https://github.com/sid-081205",
   links: [

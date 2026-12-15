@@ -1,13 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { site } from "@/site.config";
+import { placeOn } from "@/lib/location";
 
 const glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
-export function Location() {
-  const place = site.location;
-  const [shown, setShown] = useState(place);
+export function Location({ initial }: { initial: string }) {
+  const [place, setPlace] = useState(initial);
+  const [shown, setShown] = useState(initial);
+
+  useEffect(() => {
+    const now = placeOn(new Date());
+    setPlace(now);
+    setShown(now);
+  }, []);
 
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;

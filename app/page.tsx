@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { site } from "@/site.config";
+import { placeOn } from "@/lib/location";
 import { Location } from "./location";
+
+export const revalidate = 3600;
 
 const gmailCompose = `https://mail.google.com/mail/?view=cm&fs=1&to=${site.email}`;
 const hiMail = `mailto:${site.email}?subject=Hi%21`;
@@ -34,7 +37,7 @@ export default function About() {
             {label}
           </a>
         ))}
-        <Location />
+        <Location initial={placeOn(new Date())} />
       </div>
     </article>
   );
