@@ -35,7 +35,8 @@ export function Location() {
   return (
     <span className="location">
       <span className="location-dot" aria-hidden />
-      Currently in&nbsp;<span className="place">{shown}</span>
+      <span className="location-label">Currently in&nbsp;</span>
+      <span className="place">{shown}</span>
     </span>
   );
 }

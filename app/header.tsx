@@ -37,7 +37,7 @@ export function Header() {
         aria-pressed={theme === "dark"}
         hidden={theme === null}
       >
-        ☀
+        {"\u2600\uFE0E"}
       </button>
     </header>
   );

@@ -161,18 +161,32 @@ main::before {
 .identity .name { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; }
 
 .theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; color: var(--muted); font-size: 15px; }
-.theme-toggle { padding: 0; border: 0; background: transparent; cursor: pointer; transition: color 0.15s, transform 0.4s cubic-bezier(0.32, 0.72, 0, 1); }
+.theme-toggle { font-variant-emoji: text; padding: 0; border: 0; background: transparent; cursor: pointer; transition: color 0.15s, transform 0.4s cubic-bezier(0.32, 0.72, 0, 1); }
 .theme-toggle:hover { color: var(--ink); transform: rotate(45deg); }
 .theme-toggle[hidden] { display: none; }
 
 @media (max-width: 720px) {
-  .shell { display: block; padding: 32px 20px 48px; }
-  .side-nav { margin-bottom: 32px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
-  .side-nav ul { position: static; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 20px; padding: 0; border-right: 0; }
-  .side-nav li { margin: 0; }
-  main { padding-left: 0; }
+  body { font-size: 15px; }
+  .shell { display: flex; flex-direction: column; padding: 28px 20px 56px; }
+  /* main's children join the flex column so the nav can sit between the header and the page */
+  main { display: contents; }
   main::before { display: none; }
+  .site-header { order: 0; margin: 0 0 12px; }
+  .side-nav { order: 1; justify-self: auto; margin: 0 0 20px; }
+  .side-nav ul { position: static; display: flex; gap: 0 4px; margin-left: -8px; padding: 0; text-align: left; font-size: 14px; }
+  .side-nav li { margin: 0; }
+  .side-nav a { display: block; padding: 6px 8px; }
+  main > div { order: 2; }
   .identity { margin-left: -6px; }
+  .theme-toggle { width: 40px; height: 40px; margin-right: -10px; }
+  .socials { flex-wrap: nowrap; gap: 16px; font-size: 14px; }
+  .socials > a { padding: 6px 0; }
+  .location { font-size: 13px; white-space: nowrap; }
+  .location-label { display: none; }
+  .read-more { font-size: 14px; }
+  .read-more a { display: inline-block; padding: 6px 0; }
+  .post-list time { font-size: 13px; }
+  .post-list > a { padding: 7px 12px; }
 }
 
 h1 { font-size: 16px; line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
@@ -219,8 +233,10 @@ hr { border: 0; border-top: 1px solid var(--rule); margin: 24px 0 var(--space-it
 
 .post-list > a { position: relative; isolation: isolate; margin: 0 -12px; padding: 4px 12px; border-radius: 8px; transition: opacity 0.25s ease; }
 .post-list > a::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--code-paper); opacity: 0; transform: scale(0.96); transition: opacity 0.25s ease, transform 0.25s ease; }
-.post-list > a:hover::before { opacity: 1; transform: scale(1); }
-.post-list:has(> a:hover) > a:not(:hover) { opacity: 0.4; }
+@media (hover: hover) {
+  .post-list > a:hover::before { opacity: 1; transform: scale(1); }
+  .post-list:has(> a:hover) > a:not(:hover) { opacity: 0.4; }
+}
 
 .projects { list-style: none; padding: 0; margin: 0; }
 .projects li { margin: 0 0 var(--space-item); }
@@ -234,11 +250,17 @@ hr { border: 0; border-top: 1px solid var(--rule); margin: 24px 0 var(--space-it
 .project-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
 .project .arrow { font-size: 12px; opacity: 0; transform: translate(-4px, 4px); transition: opacity 0.25s ease, transform 0.25s ease; }
 .projects a.project p { margin: 2px 0 0; }
-.projects:has(.project:hover) .project:not(:hover) { opacity: 0.4; }
-.project:hover::before { opacity: 1; transform: scale(1); }
-.project:hover .arrow { opacity: 1; transform: translate(0, 0); }
-.project:hover p { color: var(--ink); }
 .project p { transition: color 0.25s ease; }
+@media (hover: hover) {
+  .projects:has(.project:hover) .project:not(:hover) { opacity: 0.4; }
+  .project:hover::before { opacity: 1; transform: scale(1); }
+  .project:hover .arrow { opacity: 1; transform: translate(0, 0); }
+  .project:hover p { color: var(--ink); }
+}
+@media (hover: none) {
+  .project .arrow { opacity: 0.5; transform: none; }
+  .project:active::before, .post-list > a:active::before { opacity: 1; transform: scale(1); }
+}
 
 
 /* Posts */

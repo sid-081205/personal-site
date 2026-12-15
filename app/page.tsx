@@ -3,7 +3,7 @@ import { site } from "@/site.config";
 import { Location } from "./location";
 
 const gmailCompose = `https://mail.google.com/mail/?view=cm&fs=1&to=${site.email}`;
-const coffeeCompose = `${gmailCompose}&su=Coffee`;
+const coffeeMail = `mailto:${site.email}?subject=Coffee`;
 
 export default function About() {
   return (
@@ -23,7 +23,7 @@ export default function About() {
       </p>
       <p>
         Wanna chat?{" "}
-        <a href={coffeeCompose} target="_blank">
+        <a href={coffeeMail}>
           Coffee&apos;s on me
         </a>
         .
