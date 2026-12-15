@@ -3,7 +3,7 @@ import { site } from "@/site.config";
 import { Location } from "./location";
 
 const gmailCompose = `https://mail.google.com/mail/?view=cm&fs=1&to=${site.email}`;
-const coffeeMail = `mailto:${site.email}?subject=Coffee`;
+const coffeeMail = `mailto:${site.email}?subject=Coffee%3F`;
 
 export default function About() {
   return (
