@@ -9,11 +9,11 @@ export default function About() {
   return (
     <article className="about">
       <p>
-        Hi, I&apos;m Sid. I study at the{" "}
+        Hey, I&apos;m Sid. I study at the{" "}
         <a href="https://www.lse.ac.uk" target="_blank">
           LSE
         </a>{" "}
-        where I founded and run the{" "}
+        where I run the{" "}
         <a href="https://mindandmachines.co.uk" target="_blank">
           philosophy of AI group
         </a>
