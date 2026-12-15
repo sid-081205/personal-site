@@ -1,7 +1,7 @@
 export const site = {
   name: "Siddharth Gianchandani",
   description: "Writing, projects and books by Siddharth Gianchandani.",
-  url: "https://siddharthgianchandani.com",
+  url: "https://heyitssid.com",
   email: "siddharthg0812@gmail.com",
   location: "Delhi",
   substack: "https://sid081205.substack.com",
