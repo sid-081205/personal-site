@@ -6,8 +6,13 @@ const PX = 3;
 const MIN_NODES = 10;
 const MAX_NODES = 300;
 const ROWS = ".post-list > a, a.project";
+// Page content the nodes must flow around.
+const SOLID =
+  ".side-nav a, .site-header > *, main > div > article > *:not(ul), main > div > article > ul > li, .prose > *, .density";
+const PAD = 14 / PX;
 
 type Node = { x: number; y: number; vx: number; vy: number; core: boolean; act: number; seed: number };
+type Box = { l: number; t: number; r: number; b: number };
 
 // Improved Perlin noise, roughly [-1, 1].
 function makeNoise() {
@@ -50,6 +55,20 @@ function rgb(css: string): [number, number, number] {
 const pack = ([r, g, b]: number[]) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 
+// Liang–Barsky: does segment (x0,y0)-(x1,y1) touch box?
+function crosses(x0: number, y0: number, x1: number, y1: number, r: Box) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const p = [-dx, dx, -dy, dy], q = [x0 - r.l, r.r - x0, y0 - r.t, r.b - y0];
+  let t0 = 0, t1 = 1;
+  for (let i = 0; i < 4; i++) {
+    if (p[i] === 0) { if (q[i] < 0) return false; continue; }
+    const t = q[i] / p[i];
+    if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+    else { if (t < t0) return false; if (t < t1) t1 = t; }
+  }
+  return true;
+}
+
 export function BeliefWeb() {
   const ref = useRef<HTMLCanvasElement>(null);
   const target = useRef(0);
@@ -71,7 +90,8 @@ export function BeliefWeb() {
     let W = 0, H = 0, img: ImageData, buf: Uint32Array;
     let BG = 0, INK = 0, MID = 0, LIGHT = 0;
     const nodes: Node[] = [];
-    const mouse = { x: -9999, y: -9999, inside: false };
+    let boxes: Box[] = [];
+    const mouse = { x: -9999, y: -9999, inside: false, blocked: false };
     let hovered = -1, t = 0, frame = 0, raf = 0;
 
     const palette = () => {
@@ -86,16 +106,15 @@ export function BeliefWeb() {
     const addNode = (x: number, y: number, core: boolean) =>
       nodes.push({ x, y, vx: 0, vy: 0, core, act: 0, seed: Math.random() * 100 });
     const resize = () => {
-      const r = canvas.getBoundingClientRect();
-      W = Math.max(1, Math.ceil(r.width / PX));
-      H = Math.max(1, Math.ceil(r.height / PX));
+      W = Math.max(1, Math.ceil(innerWidth / PX));
+      H = Math.max(1, Math.ceil(innerHeight / PX));
       canvas.width = W;
       canvas.height = H;
       img = ctx.createImageData(W, H);
       buf = new Uint32Array(img.data.buffer);
       if (!target.current) {
         const saved = Number(localStorage.getItem("nodes"));
-        const n = saved >= MIN_NODES && saved <= MAX_NODES ? saved : Math.round((W * H) / 760);
+        const n = saved >= MIN_NODES && saved <= MAX_NODES ? saved : Math.round((W * H) / 1100);
         target.current = n;
         setCount(n);
       }
@@ -105,6 +124,16 @@ export function BeliefWeb() {
       while (nodes.length < target.current) addNode(Math.random() * W, Math.random() * H, Math.random() < 0.12);
       if (nodes.length > target.current) nodes.length = target.current;
     };
+    const measure = () => {
+      boxes = [];
+      document.querySelectorAll(SOLID).forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) return;
+        boxes.push({ l: r.left / PX, t: r.top / PX, r: r.right / PX, b: r.bottom / PX });
+      });
+    };
+    const blocked = (x: number, y: number, pad = 0) =>
+      boxes.some((b) => x > b.l - pad && x < b.r + pad && y > b.t - pad && y < b.b + pad);
 
     const plot = (x: number, y: number, c: number) => {
       x |= 0; y |= 0;
@@ -127,20 +156,31 @@ export function BeliefWeb() {
         if (e2 <= dx) { err += dx; y0 += sy; }
       }
     };
+    const clear = (x0: number, y0: number, x1: number, y1: number) => !boxes.some((b) => crosses(x0, y0, x1, y1, b));
 
     const step = () => {
       sync();
+      measure();
       t += 0.004;
       frame++;
-      const R = Math.min(W, H) * 0.14, R2 = R * R;
+      const R = Math.min(W, H) * 0.12, R2 = R * R;
       const mx = mouse.x / PX, my = mouse.y / PX;
+      const pull = mouse.inside && !mouse.blocked;
       for (const n of nodes) {
         const a = noise(n.x * 0.01, n.y * 0.01, t + n.seed * 0.01) * Math.PI * 2;
         n.vx = n.vx * 0.92 + Math.cos(a) * 0.012;
         n.vy = n.vy * 0.92 + Math.sin(a) * 0.012;
-        if (mouse.inside) {
+        if (pull) {
           const dx = mx - n.x, dy = my - n.y, d2 = dx * dx + dy * dy;
           if (d2 < 2500) { n.act = Math.max(n.act, 1 - d2 / 2500); n.vx += dx * 0.0009; n.vy += dy * 0.0009; }
+        }
+        // content pushes nodes out towards its nearest edge
+        for (const b of boxes) {
+          const l = b.l - PAD, r = b.r + PAD, tp = b.t - PAD, bt = b.b + PAD;
+          if (n.x <= l || n.x >= r || n.y <= tp || n.y >= bt) continue;
+          const dl = n.x - l, dr = r - n.x, du = n.y - tp, dd = bt - n.y, m = Math.min(dl, dr, du, dd);
+          const f = 0.25 + m * 0.02;
+          if (m === dl) n.vx -= f; else if (m === dr) n.vx += f; else if (m === du) n.vy -= f; else n.vy += f;
         }
         n.x += n.vx; n.y += n.vy;
         if (n.x < -4) n.x = W + 4; if (n.x > W + 4) n.x = -4;
@@ -150,7 +190,7 @@ export function BeliefWeb() {
       for (let i = 0; i < nodes.length; i++)
         for (let j = i + 1; j < nodes.length; j++) {
           const dx = nodes[i].x - nodes[j].x, dy = nodes[i].y - nodes[j].y, d2 = dx * dx + dy * dy;
-          if (d2 < R2) edges.push([i, j, d2 / R2]);
+          if (d2 < R2 && clear(nodes[i].x, nodes[i].y, nodes[j].x, nodes[j].y)) edges.push([i, j, d2 / R2]);
         }
       // activation spreads one hop every few frames
       if (frame % 4 === 0) {
@@ -168,37 +208,41 @@ export function BeliefWeb() {
         if (d < 0.55) line(a.x, a.y, b.x, b.y, lit ? INK : MID, lit ? 0 : 2);
         else line(a.x, a.y, b.x, b.y, LIGHT, 5);
       }
-      if (mouse.inside)
-        for (const n of nodes) if ((n.x - mx) ** 2 + (n.y - my) ** 2 < 2500) line(mx, my, n.x, n.y, INK);
+      if (pull)
+        for (const n of nodes) if ((n.x - mx) ** 2 + (n.y - my) ** 2 < 2500 && clear(mx, my, n.x, n.y)) line(mx, my, n.x, n.y, INK);
       for (const n of nodes) {
+        if (blocked(n.x, n.y)) continue;
         const lit = n.act > 0.25;
         if (n.core) rect(n.x, n.y, 5, lit ? INK : MID, !lit);
         else rect(n.x, n.y, lit ? 3 : 2, lit ? INK : MID);
       }
-      if (mouse.inside) rect(mx, my, 5, INK);
+      if (pull) rect(mx, my, 5, INK);
       ctx.putImageData(img, 0, 0);
     };
     const loop = () => { step(); raf = requestAnimationFrame(loop); };
 
     const onMove = (e: PointerEvent) => {
-      const r = canvas.getBoundingClientRect();
-      mouse.x = e.clientX - r.left;
-      mouse.y = e.clientY - r.top;
-      mouse.inside = mouse.x >= 0 && mouse.y >= 0 && mouse.x < r.width && mouse.y < r.height;
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+      mouse.inside = true;
+      mouse.blocked = blocked(e.clientX / PX, e.clientY / PX, 2);
     };
     const onLeave = () => (mouse.inside = false);
-    const onClick = () => {
-      addNode(mouse.x / PX, mouse.y / PX, true);
+    const onClick = (e: MouseEvent) => {
+      if ((e.target as Element).closest("a, button, input, label, article, .site-header, .side-nav")) return;
+      if (blocked(e.clientX / PX, e.clientY / PX, PAD)) return;
+      addNode(e.clientX / PX, e.clientY / PX, true);
       nodes[nodes.length - 1].act = 1;
       nodes.shift();
     };
-    const rowIndex = (e: Event) => {
-      const row = (e.target as Element).closest?.(ROWS);
-      return row ? Array.from(document.querySelectorAll(ROWS)).indexOf(row) : -1;
-    };
+    // light the node closest to the hovered row's right edge
     const onOver = (e: Event) => {
-      const i = rowIndex(e);
-      hovered = i >= 0 && nodes.length ? (i * 7919 + 13) % nodes.length : -1;
+      const row = (e.target as Element).closest?.(ROWS);
+      if (!row) { hovered = -1; return; }
+      const r = row.getBoundingClientRect(), x = (r.right + 24) / PX, y = (r.top + r.height / 2) / PX;
+      let best = -1, bd = Infinity;
+      nodes.forEach((n, i) => { const d = (n.x - x) ** 2 + (n.y - y) ** 2; if (d < bd) { bd = d; best = i; } });
+      hovered = best;
     };
     const onResize = () => { resize(); if (still) step(); };
 
@@ -208,9 +252,9 @@ export function BeliefWeb() {
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     addEventListener("resize", onResize);
     addEventListener("pointermove", onMove);
+    addEventListener("click", onClick);
     document.addEventListener("mouseleave", onLeave);
     document.addEventListener("mouseover", onOver);
-    canvas.addEventListener("click", onClick);
     if (still) { redraw.current = step; step(); }
     else loop();
 
@@ -219,9 +263,9 @@ export function BeliefWeb() {
       theme.disconnect();
       removeEventListener("resize", onResize);
       removeEventListener("pointermove", onMove);
+      removeEventListener("click", onClick);
       document.removeEventListener("mouseleave", onLeave);
       document.removeEventListener("mouseover", onOver);
-      canvas.removeEventListener("click", onClick);
     };
   }, []);
 

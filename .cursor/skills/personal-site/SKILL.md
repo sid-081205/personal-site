@@ -15,7 +15,7 @@ description: Overview of Sid's personal site (heyitssid.com) — where everythin
 site.config.ts          Site-wide settings (below)
 app/page.tsx            About page: intro text, coffee link, footer links, location
 app/layout.tsx          Shell, theme script (dark by default), page transition
-app/belief-web.tsx      "Web of belief" pixel network filling the right side on screens ≥1000px (colours from --paper/--ink)
+app/belief-web.tsx      "Web of belief" pixel network behind the whole window on screens ≥1000px; nodes are pushed out of page content (SOLID selector) and links never cross it; node-count slider bottom right (colours from --paper/--ink)
 app/globals.css         All styles; mobile rules sit in the @media (max-width: 720px) block
 app/<page>/page.tsx     One folder per page; app/_name/ folders are hidden pages
 content/projects.ts     Projects list (see add-project skill)
