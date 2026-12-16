@@ -10,7 +10,7 @@ const ROWS = ".post-list > a, a.project";
 const BLOCK = [".side-nav ul", "main"];
 const PAD = 18 / PX;
 
-type Node = { x: number; y: number; vx: number; vy: number; core: boolean; act: number; seed: number; fade: number; nudge: number };
+type Node = { x: number; y: number; vx: number; vy: number; core: boolean; act: number; seed: number; fade: number };
 type Box = { l: number; t: number; r: number; b: number };
 type Edge = "l" | "r" | "t" | "b";
 
@@ -94,7 +94,9 @@ export function BeliefWeb() {
     // `wall` eases towards the measured block so it sweeps nodes out as it grows
     // (wall and goal are in page coordinates; view is wall in window coordinates)
     let wall: Box | null = null, goal: Box | null = null, view: Box | null = null, slider: Box | null = null;
-    let shaped = false;
+    // region a shrinking page just uncovered, in page coordinates, plus how many nodes to fade into it
+    let vacant: Box | null = null;
+    let toPlace = 0;
     let boxes: Box[] = [];
     const mouse = { x: -9999, y: -9999, inside: false, blocked: false };
     let hovered = -1, t = 0, frame = 0, raf = 0, ready = false;
@@ -112,7 +114,7 @@ export function BeliefWeb() {
     const tone = (amount: number, hot: boolean) => pack(mix(paper, hot ? ink : mix(paper, ink, 0.5), Math.max(0, Math.min(1, amount))));
     const toneLight = (amount: number) => pack(mix(paper, mix(paper, ink, 0.25), Math.max(0, Math.min(1, amount))));
     const addNode = (x: number, y: number, core: boolean, fade = 1) =>
-      nodes.push({ x, y, vx: 0, vy: 0, core, act: 0, seed: Math.random() * 100, fade, nudge: 0 });
+      nodes.push({ x, y, vx: 0, vy: 0, core, act: 0, seed: Math.random() * 100, fade });
     // mostly to the right of the text, only sometimes underneath it
     const spot = () => {
       for (let i = 0; i < 8; i++) {
@@ -155,6 +157,12 @@ export function BeliefWeb() {
         if (!el) continue;
         const b = toBox(el.getBoundingClientRect(), scrollY);
         g = g ? { l: Math.min(g.l, b.l), t: Math.min(g.t, b.t), r: Math.max(g.r, b.r), b: Math.max(g.b, b.b) } : b;
+      }
+      // page got shorter: remember the band it uncovered so nodes can fade into it
+      if (g && goal && g.b < goal.b - 8) {
+        vacant = { l: g.l, t: g.b, r: g.r, b: goal.b };
+        const area = (vacant.r - vacant.l) * (vacant.b - vacant.t);
+        toPlace = Math.min(12, Math.max(4, Math.round(area / 2200)));
       }
       goal = g;
       // first load: the block grows down from its top edge
@@ -210,8 +218,7 @@ export function BeliefWeb() {
       const pull = mouse.inside && !mouse.blocked;
       const hits: { n: Node; edge: Edge; b: Box }[] = [];
       for (const n of nodes) {
-        if (n.fade < 1) n.fade = Math.min(1, n.fade + 0.008);
-        if (n.nudge > 0) { n.vx += 0.34; n.nudge--; }
+        if (n.fade < 1) n.fade = Math.min(1, n.fade + 0.006);
         const a = noise(n.x * 0.01, n.y * 0.01, t + n.seed * 0.01) * Math.PI * 2;
         n.vx = n.vx * 0.92 + Math.cos(a) * 0.012;
         n.vy = n.vy * 0.92 + Math.sin(a) * 0.012;
@@ -225,12 +232,11 @@ export function BeliefWeb() {
           if (n.x <= b.l || n.x >= b.r || n.y <= b.t || n.y >= b.b) continue;
           const dl = n.x - b.l, dr = b.r - n.x, du = n.y - b.t, dd = b.b - n.y, m = Math.min(dl, dr, du, dd);
           const kick = 0.35 + Math.random() * 0.3;
-          let speed = 0, edge: Edge = "b";
-          if (m === dl) { n.x = b.l; n.vx = Math.min(n.vx, moved.l - kick); speed = -moved.l; edge = "l"; }
-          else if (m === dr) { n.x = b.r; n.vx = Math.max(n.vx, moved.r + kick); speed = moved.r; edge = "r"; }
-          else if (m === du) { n.y = b.t; n.vy = Math.min(n.vy, moved.t - kick); speed = -moved.t; edge = "t"; }
-          else { n.y = b.b; n.vy = Math.max(n.vy, moved.b + kick); speed = moved.b; }
-          if (speed > 0.15) n.act = 1;
+          let edge: Edge = "b";
+          if (m === dl) { n.x = b.l; n.vx = Math.min(n.vx, moved.l - kick); edge = "l"; }
+          else if (m === dr) { n.x = b.r; n.vx = Math.max(n.vx, moved.r + kick); edge = "r"; }
+          else if (m === du) { n.y = b.t; n.vy = Math.min(n.vy, moved.t - kick); edge = "t"; }
+          else { n.y = b.b; n.vy = Math.max(n.vy, moved.b + kick); }
           hits.push({ n, edge, b });
         }
         if (n.x < -4) n.x = W + 4; if (n.x > W + 4) n.x = -4;
@@ -264,28 +270,19 @@ export function BeliefWeb() {
           });
         }
       }
-      // once the opening push has settled, move the surplus from under the text over to the right
-      const box = view;
-      if (!shaped && box && frame > 90 && nodes.length >= target.current) {
-        shaped = true;
-        const right = nodes.filter((n) => n.x > box.r);
-        const below = nodes.filter((n) => n.y > box.b && n.x <= box.r);
-        const keep = Math.round(right.length * 0.22);
-        // shove the surplus out from under the text toward the right
-        for (const n of below.slice(keep)) n.nudge = 26;
-      }
-      // the block retreated: the nodes pressed against it spring into the opened space
-      if (box && moved.b < -0.08) {
-        const mid = (box.l + box.r) / 2;
-        for (const n of nodes) {
-          if (n.x < box.l - 4 || n.x > box.r + 16 || n.y < box.b) continue;
-          const dist = n.y - box.b;
-          if (dist > 150) continue;
-          const k = 1 - dist / 150;
-          n.vy += moved.b * 1.6 * k;
-          n.vx += ((n.x - mid) / 70) * k;
-          if (n.vy < -2) n.vy = -2;
-          n.act = Math.max(n.act, k * 0.8);
+      // a shorter page just leaves the gap; a few nodes fade into it, staggered
+      if (vacant && toPlace > 0 && frame % 14 === 0) {
+        const sy = scrollY / PX;
+        const x = vacant.l + 10 + Math.random() * Math.max(8, vacant.r - vacant.l - 20);
+        const y = vacant.t + 10 + Math.random() * Math.max(8, vacant.b - vacant.t - 20) - sy;
+        const donor = nodes.find((n) => n.fade > 0.85 && n.y > y + 50) ?? nodes.find((n) => n.fade > 0.85 && n.x > (view?.r ?? W));
+        if (donor && !blocked(x, y)) {
+          donor.x = x;
+          donor.y = y;
+          donor.vx = donor.vy = 0;
+          donor.act = 0;
+          donor.fade = -0.4 - Math.random() * 1.8;
+          toPlace--;
         }
       }
       // each node keeps only its nearest few neighbours, so a crowd stays readable
