@@ -12,6 +12,7 @@ const PAD = 18 / PX;
 
 type Node = { x: number; y: number; vx: number; vy: number; core: boolean; act: number; seed: number; fade: number };
 type Box = { l: number; t: number; r: number; b: number };
+type Edge = "l" | "r" | "t" | "b";
 
 // Improved Perlin noise, roughly [-1, 1].
 function makeNoise() {
@@ -207,6 +208,7 @@ export function BeliefWeb() {
       const R = Math.min(W, H) * 0.12, R2 = R * R;
       const mx = mouse.x / PX, my = mouse.y / PX;
       const pull = mouse.inside && !mouse.blocked;
+      const hits: { n: Node; edge: Edge; b: Box }[] = [];
       for (const n of nodes) {
         if (n.fade < 1) n.fade = Math.min(1, n.fade + 0.008);
         const a = noise(n.x * 0.01, n.y * 0.01, t + n.seed * 0.01) * Math.PI * 2;
@@ -217,21 +219,49 @@ export function BeliefWeb() {
           if (d2 < 2500) { n.act = Math.max(n.act, 1 - d2 / 2500); n.vx += dx * 0.0009; n.vy += dy * 0.0009; }
         }
         n.x += n.vx; n.y += n.vy;
-        // the block is solid: a node inside is shoved to the nearest edge and
-        // carried along by it; nodes hit by a moving edge light up
+        // the block is solid: a node inside is shoved to the nearest edge
         for (const b of boxes) {
           if (n.x <= b.l || n.x >= b.r || n.y <= b.t || n.y >= b.b) continue;
           const dl = n.x - b.l, dr = b.r - n.x, du = n.y - b.t, dd = b.b - n.y, m = Math.min(dl, dr, du, dd);
           const kick = 0.35 + Math.random() * 0.3;
-          let speed = 0;
-          if (m === dl) { n.x = b.l; n.vx = Math.min(n.vx, moved.l - kick); speed = -moved.l; }
-          else if (m === dr) { n.x = b.r; n.vx = Math.max(n.vx, moved.r + kick); speed = moved.r; }
-          else if (m === du) { n.y = b.t; n.vy = Math.min(n.vy, moved.t - kick); speed = -moved.t; }
+          let speed = 0, edge: Edge = "b";
+          if (m === dl) { n.x = b.l; n.vx = Math.min(n.vx, moved.l - kick); speed = -moved.l; edge = "l"; }
+          else if (m === dr) { n.x = b.r; n.vx = Math.max(n.vx, moved.r + kick); speed = moved.r; edge = "r"; }
+          else if (m === du) { n.y = b.t; n.vy = Math.min(n.vy, moved.t - kick); speed = -moved.t; edge = "t"; }
           else { n.y = b.b; n.vy = Math.max(n.vy, moved.b + kick); speed = moved.b; }
           if (speed > 0.15) n.act = 1;
+          hits.push({ n, edge, b });
         }
         if (n.x < -4) n.x = W + 4; if (n.x > W + 4) n.x = -4;
         if (n.y < -4) n.y = H + 4; if (n.y > H + 4) n.y = -4;
+      }
+      // nodes pushed out together are laid out in loose rows, far enough apart
+      // that their links stay lines instead of filling in a black patch
+      const GAP = Math.min(W, H) * 0.075;
+      const seen = new Set<Node>();
+      for (const edge of ["l", "r", "t", "b"] as const) {
+        const along = edge === "t" || edge === "b";
+        const boxesHit = [...new Set(hits.filter((h) => h.edge === edge).map((h) => h.b))];
+        for (const b of boxesHit) {
+          const group = hits.filter((h) => h.edge === edge && h.b === b && !seen.has(h.n));
+          if (group.length < 2) continue;
+          group.forEach((h) => seen.add(h.n));
+          group.sort((p, q) => (along ? p.n.x - q.n.x : p.n.y - q.n.y));
+          const span = Math.max(GAP, (along ? b.r - b.l : b.b - b.t) - 8);
+          const perRow = Math.max(1, Math.floor(span / GAP) + 1);
+          const lo = (along ? b.l : b.t) + 4;
+          group.forEach((h, i) => {
+            const row = Math.floor(i / perRow), col = i % perRow;
+            const count = Math.min(perRow, group.length - row * perRow);
+            const start = lo + Math.max(0, (span - GAP * (count - 1)) / 2);
+            const alongP = start + col * GAP + (Math.random() - 0.5) * 2;
+            const out = 3 + row * GAP * 0.7;
+            if (edge === "b") { h.n.x = alongP; h.n.y = b.b + out; }
+            else if (edge === "t") { h.n.x = alongP; h.n.y = b.t - out; }
+            else if (edge === "r") { h.n.y = alongP; h.n.x = b.r + out; }
+            else { h.n.y = alongP; h.n.x = b.l - out; }
+          });
+        }
       }
       // once the opening push has settled, move the surplus from under the text over to the right
       const box = view;
@@ -264,12 +294,27 @@ export function BeliefWeb() {
           }
         }
       }
-      const edges: [number, number, number][] = [];
+      // each node keeps only its nearest few neighbours, so a crowd stays readable
+      const near: [number, number][][] = nodes.map(() => []);
       for (let i = 0; i < nodes.length; i++)
         for (let j = i + 1; j < nodes.length; j++) {
           const dx = nodes[i].x - nodes[j].x, dy = nodes[i].y - nodes[j].y, d2 = dx * dx + dy * dy;
-          if (d2 < R2 && clear(nodes[i].x, nodes[i].y, nodes[j].x, nodes[j].y)) edges.push([i, j, d2 / R2]);
+          if (d2 < R2 && clear(nodes[i].x, nodes[i].y, nodes[j].x, nodes[j].y)) {
+            near[i].push([j, d2]);
+            near[j].push([i, d2]);
+          }
         }
+      const edges: [number, number, number][] = [];
+      const linked = new Set<string>();
+      near.forEach((list, i) => {
+        list.sort((a, c) => a[1] - c[1]);
+        for (const [j, d2] of list.slice(0, 3)) {
+          const key = i < j ? `${i}-${j}` : `${j}-${i}`;
+          if (linked.has(key)) continue;
+          linked.add(key);
+          edges.push([i, j, d2 / R2]);
+        }
+      });
       // activation spreads one hop every few frames
       if (frame % 4 === 0) {
         const next = nodes.map((n) => n.act);
