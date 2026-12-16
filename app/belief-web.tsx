@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 const PX = 3;
-const MIN_NODES = 10;
+const MIN_NODES = 0;
 const MAX_NODES = 300;
 const ROWS = ".post-list > a, a.project";
 // The nav and page content form one solid block the nodes flow around.
@@ -94,7 +94,7 @@ export function BeliefWeb() {
     let wall: Box | null = null, goal: Box | null = null, view: Box | null = null, slider: Box | null = null, pulse = 0;
     let boxes: Box[] = [];
     const mouse = { x: -9999, y: -9999, inside: false, blocked: false };
-    let hovered = -1, t = 0, frame = 0, raf = 0;
+    let hovered = -1, t = 0, frame = 0, raf = 0, ready = false;
 
     const palette = () => {
       const s = getComputedStyle(document.documentElement);
@@ -114,9 +114,10 @@ export function BeliefWeb() {
       canvas.height = H;
       img = ctx.createImageData(W, H);
       buf = new Uint32Array(img.data.buffer);
-      if (!target.current) {
-        const saved = Number(localStorage.getItem("nodes"));
-        const n = saved >= MIN_NODES && saved <= MAX_NODES ? saved : Math.round((W * H) / 1100);
+      if (!ready) {
+        ready = true;
+        const raw = localStorage.getItem("nodes"), saved = Number(raw);
+        const n = raw !== null && saved >= MIN_NODES && saved <= MAX_NODES ? saved : Math.round((W * H) / 1100);
         target.current = n;
         setCount(n);
       }
@@ -264,6 +265,7 @@ export function BeliefWeb() {
     const onClick = (e: MouseEvent) => {
       if ((e.target as Element).closest("a, button, input, label, article, .site-header, .side-nav")) return;
       if (blocked(e.clientX / PX, e.clientY / PX)) return;
+      if (!nodes.length) return;
       addNode(e.clientX / PX, e.clientY / PX, true);
       nodes[nodes.length - 1].act = 1;
       nodes.shift();
