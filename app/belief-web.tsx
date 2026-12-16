@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const PX = 3;
+const MIN_NODES = 10;
+const MAX_NODES = 300;
 const ROWS = ".post-list > a, a.project";
 
 type Node = { x: number; y: number; vx: number; vy: number; core: boolean; act: number; seed: number };
@@ -50,6 +52,16 @@ const mix = (a: number[], b: number[], t: number) => a.map((v, i) => Math.round(
 
 export function BeliefWeb() {
   const ref = useRef<HTMLCanvasElement>(null);
+  const target = useRef(0);
+  const redraw = useRef<(() => void) | null>(null);
+  const [count, setCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (count === null) return;
+    target.current = count;
+    localStorage.setItem("nodes", String(count));
+    redraw.current?.();
+  }, [count]);
 
   useEffect(() => {
     const canvas = ref.current!;
@@ -81,7 +93,17 @@ export function BeliefWeb() {
       canvas.height = H;
       img = ctx.createImageData(W, H);
       buf = new Uint32Array(img.data.buffer);
-      if (!nodes.length) for (let i = 0; i < Math.round((W * H) / 760); i++) addNode(Math.random() * W, Math.random() * H, Math.random() < 0.12);
+      if (!target.current) {
+        const saved = Number(localStorage.getItem("nodes"));
+        const n = saved >= MIN_NODES && saved <= MAX_NODES ? saved : Math.round((W * H) / 760);
+        target.current = n;
+        setCount(n);
+      }
+      sync();
+    };
+    const sync = () => {
+      while (nodes.length < target.current) addNode(Math.random() * W, Math.random() * H, Math.random() < 0.12);
+      if (nodes.length > target.current) nodes.length = target.current;
     };
 
     const plot = (x: number, y: number, c: number) => {
@@ -107,6 +129,7 @@ export function BeliefWeb() {
     };
 
     const step = () => {
+      sync();
       t += 0.004;
       frame++;
       const R = Math.min(W, H) * 0.14, R2 = R * R;
@@ -167,7 +190,7 @@ export function BeliefWeb() {
     const onClick = () => {
       addNode(mouse.x / PX, mouse.y / PX, true);
       nodes[nodes.length - 1].act = 1;
-      if (nodes.length > 240) nodes.shift();
+      nodes.shift();
     };
     const rowIndex = (e: Event) => {
       const row = (e.target as Element).closest?.(ROWS);
@@ -188,7 +211,7 @@ export function BeliefWeb() {
     document.addEventListener("mouseleave", onLeave);
     document.addEventListener("mouseover", onOver);
     canvas.addEventListener("click", onClick);
-    if (still) step();
+    if (still) { redraw.current = step; step(); }
     else loop();
 
     return () => {
@@ -203,8 +226,21 @@ export function BeliefWeb() {
   }, []);
 
   return (
-    <aside className="belief-web" aria-hidden>
-      <canvas ref={ref} />
+    <aside className="belief-web">
+      <canvas ref={ref} aria-hidden />
+      {count !== null && (
+        <label className="density">
+          <span>nodes</span>
+          <input
+            type="range"
+            min={MIN_NODES}
+            max={MAX_NODES}
+            value={count}
+            onChange={(e) => setCount(Number(e.target.value))}
+          />
+          <span className="density-count">{count}</span>
+        </label>
+      )}
     </aside>
   );
 }
