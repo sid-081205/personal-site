@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ViewTransition } from "react";
 import { Inter } from "next/font/google";
 import { site } from "@/site.config";
+import { BeliefWeb } from "./belief-web";
 import { Header } from "./header";
 import { Nav } from "./nav";
 import "./globals.css";
@@ -24,14 +25,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <div className="shell">
-          <Nav />
-          <main>
-            <Header />
-            <ViewTransition name="crossfade" update="auto" share="auto">
-              <div>{children}</div>
-            </ViewTransition>
-          </main>
+        <div className="layout">
+          <div className="shell">
+            <Nav />
+            <main>
+              <Header />
+              <ViewTransition name="crossfade" update="auto" share="auto">
+                <div>{children}</div>
+              </ViewTransition>
+            </main>
+          </div>
+          <BeliefWeb />
         </div>
       </body>
     </html>
