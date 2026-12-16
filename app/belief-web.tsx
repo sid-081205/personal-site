@@ -6,10 +6,9 @@ const PX = 3;
 const MIN_NODES = 10;
 const MAX_NODES = 300;
 const ROWS = ".post-list > a, a.project";
-// Page content the nodes must flow around.
-const SOLID =
-  ".side-nav a, .site-header > *, main > div > article > *:not(ul), main > div > article > ul > li, .prose > *, .density";
-const PAD = 14 / PX;
+// The nav and page content form one solid block the nodes flow around.
+const BLOCK = [".side-nav ul", "main"];
+const PAD = 18 / PX;
 
 type Node = { x: number; y: number; vx: number; vy: number; core: boolean; act: number; seed: number };
 type Box = { l: number; t: number; r: number; b: number };
@@ -90,6 +89,9 @@ export function BeliefWeb() {
     let W = 0, H = 0, img: ImageData, buf: Uint32Array;
     let BG = 0, INK = 0, MID = 0, LIGHT = 0;
     const nodes: Node[] = [];
+    // `wall` eases towards the measured block so it sweeps nodes out as it grows
+    // (wall and goal are in page coordinates; view is wall in window coordinates)
+    let wall: Box | null = null, goal: Box | null = null, view: Box | null = null, slider: Box | null = null, pulse = 0;
     let boxes: Box[] = [];
     const mouse = { x: -9999, y: -9999, inside: false, blocked: false };
     let hovered = -1, t = 0, frame = 0, raf = 0;
@@ -124,16 +126,39 @@ export function BeliefWeb() {
       while (nodes.length < target.current) addNode(Math.random() * W, Math.random() * H, Math.random() < 0.12);
       if (nodes.length > target.current) nodes.length = target.current;
     };
+    const toBox = (r: DOMRect, dy = 0): Box => ({ l: r.left / PX - PAD, t: (r.top + dy) / PX - PAD, r: r.right / PX + PAD, b: (r.bottom + dy) / PX + PAD });
     const measure = () => {
-      boxes = [];
-      document.querySelectorAll(SOLID).forEach((el) => {
-        const r = el.getBoundingClientRect();
-        if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) return;
-        boxes.push({ l: r.left / PX, t: r.top / PX, r: r.right / PX, b: r.bottom / PX });
-      });
+      let g: Box | null = null;
+      for (const sel of BLOCK) {
+        const el = document.querySelector(sel);
+        if (!el) continue;
+        const b = toBox(el.getBoundingClientRect(), scrollY);
+        g = g ? { l: Math.min(g.l, b.l), t: Math.min(g.t, b.t), r: Math.max(g.r, b.r), b: Math.max(g.b, b.b) } : b;
+      }
+      if (g && goal && (Math.abs(g.b - goal.b) > 2 || Math.abs(g.r - goal.r) > 2 || Math.abs(g.l - goal.l) > 2)) pulse = 1;
+      goal = g;
+      // first load: the block grows down from its top edge
+      if (g && !wall) { wall = { ...g, b: g.t }; pulse = 1; }
+      const s = document.querySelector(".density");
+      slider = s ? toBox(s.getBoundingClientRect()) : null;
     };
-    const blocked = (x: number, y: number, pad = 0) =>
-      boxes.some((b) => x > b.l - pad && x < b.r + pad && y > b.t - pad && y < b.b + pad);
+    const ease = () => {
+      const moved = { l: 0, t: 0, r: 0, b: 0 };
+      if (wall && goal) {
+        for (const k of ["l", "t", "r", "b"] as const) wall[k] += (goal[k] - wall[k]) * 0.1;
+        const sy = scrollY / PX;
+        const next = { l: wall.l, t: wall.t - sy, r: wall.r, b: wall.b - sy };
+        if (view) for (const k of ["l", "t", "r", "b"] as const) moved[k] = next[k] - view[k];
+        view = next;
+      }
+      boxes = [view, slider].filter(Boolean) as Box[];
+      return moved;
+    };
+    const edge = (b: Box, c: number) => {
+      for (let x = b.l | 0; x <= b.r; x += 3) { plot(x, b.t, c); plot(x, b.b, c); }
+      for (let y = b.t | 0; y <= b.b; y += 3) { plot(b.l, y, c); plot(b.r, y, c); }
+    };
+    const blocked = (x: number, y: number) => boxes.some((b) => x > b.l && x < b.r && y > b.t && y < b.b);
 
     const plot = (x: number, y: number, c: number) => {
       x |= 0; y |= 0;
@@ -161,6 +186,8 @@ export function BeliefWeb() {
     const step = () => {
       sync();
       measure();
+      const moved = ease();
+      pulse *= 0.97;
       t += 0.004;
       frame++;
       const R = Math.min(W, H) * 0.12, R2 = R * R;
@@ -174,15 +201,20 @@ export function BeliefWeb() {
           const dx = mx - n.x, dy = my - n.y, d2 = dx * dx + dy * dy;
           if (d2 < 2500) { n.act = Math.max(n.act, 1 - d2 / 2500); n.vx += dx * 0.0009; n.vy += dy * 0.0009; }
         }
-        // content pushes nodes out towards its nearest edge
-        for (const b of boxes) {
-          const l = b.l - PAD, r = b.r + PAD, tp = b.t - PAD, bt = b.b + PAD;
-          if (n.x <= l || n.x >= r || n.y <= tp || n.y >= bt) continue;
-          const dl = n.x - l, dr = r - n.x, du = n.y - tp, dd = bt - n.y, m = Math.min(dl, dr, du, dd);
-          const f = 0.25 + m * 0.02;
-          if (m === dl) n.vx -= f; else if (m === dr) n.vx += f; else if (m === du) n.vy -= f; else n.vy += f;
-        }
         n.x += n.vx; n.y += n.vy;
+        // the block is solid: a node inside is shoved to the nearest edge and
+        // carried along by it; nodes hit by a moving edge light up
+        for (const b of boxes) {
+          if (n.x <= b.l || n.x >= b.r || n.y <= b.t || n.y >= b.b) continue;
+          const dl = n.x - b.l, dr = b.r - n.x, du = n.y - b.t, dd = b.b - n.y, m = Math.min(dl, dr, du, dd);
+          const kick = 0.35 + Math.random() * 0.3;
+          let speed = 0;
+          if (m === dl) { n.x = b.l; n.vx = Math.min(n.vx, moved.l - kick); speed = -moved.l; }
+          else if (m === dr) { n.x = b.r; n.vx = Math.max(n.vx, moved.r + kick); speed = moved.r; }
+          else if (m === du) { n.y = b.t; n.vy = Math.min(n.vy, moved.t - kick); speed = -moved.t; }
+          else { n.y = b.b; n.vy = Math.max(n.vy, moved.b + kick); speed = moved.b; }
+          if (speed > 0.15) n.act = 1;
+        }
         if (n.x < -4) n.x = W + 4; if (n.x > W + 4) n.x = -4;
         if (n.y < -4) n.y = H + 4; if (n.y > H + 4) n.y = -4;
       }
@@ -217,6 +249,7 @@ export function BeliefWeb() {
         else rect(n.x, n.y, lit ? 3 : 2, lit ? INK : MID);
       }
       if (pull) rect(mx, my, 5, INK);
+      if (view && pulse > 0.08) edge(view, pulse > 0.4 ? INK : MID);
       ctx.putImageData(img, 0, 0);
     };
     const loop = () => { step(); raf = requestAnimationFrame(loop); };
@@ -225,12 +258,12 @@ export function BeliefWeb() {
       mouse.x = e.clientX;
       mouse.y = e.clientY;
       mouse.inside = true;
-      mouse.blocked = blocked(e.clientX / PX, e.clientY / PX, 2);
+      mouse.blocked = blocked(e.clientX / PX, e.clientY / PX);
     };
     const onLeave = () => (mouse.inside = false);
     const onClick = (e: MouseEvent) => {
       if ((e.target as Element).closest("a, button, input, label, article, .site-header, .side-nav")) return;
-      if (blocked(e.clientX / PX, e.clientY / PX, PAD)) return;
+      if (blocked(e.clientX / PX, e.clientY / PX)) return;
       addNode(e.clientX / PX, e.clientY / PX, true);
       nodes[nodes.length - 1].act = 1;
       nodes.shift();
