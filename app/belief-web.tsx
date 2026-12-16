@@ -115,16 +115,28 @@ export function BeliefWeb() {
     const toneLight = (amount: number) => pack(mix(paper, mix(paper, ink, 0.25), Math.max(0, Math.min(1, amount))));
     const addNode = (x: number, y: number, core: boolean, fade = 1) =>
       nodes.push({ x, y, vx: 0, vy: 0, core, act: 0, seed: Math.random() * 100, fade });
-    // mostly to the right of the text, only sometimes underneath it
+    // above the text, and the upper-left beside it, stay empty
+    const offLimits = (x: number, y: number) => {
+      if (!view) return false;
+      if (y < view.t + 36) return true;
+      return x < view.r * 0.55 && y < view.t + (view.b - view.t) * 0.62;
+    };
+    const park = (n: Node) => {
+      if (!view) return;
+      n.x = view.r + 8 + Math.random() * Math.max(12, W - view.r - 12);
+      n.y = view.t + 14 + Math.random() * Math.max(12, H - view.t - 24);
+      n.vx = n.vy = 0;
+    };
+    // mostly to the right of the text, below its top edge, only sometimes underneath it
     const spot = () => {
-      for (let i = 0; i < 8; i++) {
-        const right = view && Math.random() < 0.75;
-        const x = right ? view!.r + Math.random() * Math.max(8, W - view!.r) : Math.random() * W;
-        const y = Math.random() * H;
+      for (let i = 0; i < 10; i++) {
+        const right = !view || Math.random() < 0.8;
+        const x = view && right ? view.r + Math.random() * Math.max(8, W - view.r) : Math.random() * W;
+        const y = view ? view.t + 14 + Math.random() * Math.max(12, H - view.t - 20) : Math.random() * H;
         const under = view && y > view.b && x < view.r;
-        if (!blocked(x, y) && !(under && Math.random() < 0.75)) return [x, y];
+        if (!blocked(x, y) && !offLimits(x, y) && !(under && Math.random() < 0.75)) return [x, y];
       }
-      return [Math.random() * W, Math.random() * H];
+      return [view ? view.r + 20 : W * 0.7, view ? (view.t + view.b) / 2 : H * 0.6];
     };
     const resize = () => {
       W = Math.max(1, Math.ceil(innerWidth / PX));
@@ -213,15 +225,15 @@ export function BeliefWeb() {
       const moved = ease();
       t += 0.004;
       frame++;
-      const R = Math.min(W, H) * 0.12, R2 = R * R;
+      const R = Math.min(W, H) * 0.16, R2 = R * R;
       const mx = mouse.x / PX, my = mouse.y / PX;
       const pull = mouse.inside && !mouse.blocked;
       const hits: { n: Node; edge: Edge; b: Box }[] = [];
       for (const n of nodes) {
         if (n.fade < 1) n.fade = Math.min(1, n.fade + 0.006);
         const a = noise(n.x * 0.01, n.y * 0.01, t + n.seed * 0.01) * Math.PI * 2;
-        n.vx = n.vx * 0.92 + Math.cos(a) * 0.012;
-        n.vy = n.vy * 0.92 + Math.sin(a) * 0.012;
+        n.vx = n.vx * 0.92 + Math.cos(a) * 0.008;
+        n.vy = n.vy * 0.92 + Math.sin(a) * 0.008;
         if (pull) {
           const dx = mx - n.x, dy = my - n.y, d2 = dx * dx + dy * dy;
           if (d2 < 2500) { n.act = Math.max(n.act, 1 - d2 / 2500); n.vx += dx * 0.0009; n.vy += dy * 0.0009; }
@@ -233,14 +245,34 @@ export function BeliefWeb() {
           const dl = n.x - b.l, dr = b.r - n.x, du = n.y - b.t, dd = b.b - n.y, m = Math.min(dl, dr, du, dd);
           const kick = 0.35 + Math.random() * 0.3;
           let edge: Edge = "b";
-          if (m === dl) { n.x = b.l; n.vx = Math.min(n.vx, moved.l - kick); edge = "l"; }
-          else if (m === dr) { n.x = b.r; n.vx = Math.max(n.vx, moved.r + kick); edge = "r"; }
-          else if (m === du) { n.y = b.t; n.vy = Math.min(n.vy, moved.t - kick); edge = "t"; }
+          if (m === dl) edge = "l";
+          else if (m === dr) edge = "r";
+          else if (m === du) edge = "t";
+          // nothing sits on the top edge, or on the upper part of the left edge
+          if (edge === "t" || (edge === "l" && n.y < b.t + (b.b - b.t) * 0.45)) edge = n.x > (b.l + b.r) / 2 ? "r" : "b";
+          if (edge === "l") { n.x = b.l; n.vx = Math.min(n.vx, moved.l - kick); }
+          else if (edge === "r") { n.x = b.r; n.vx = Math.max(n.vx, moved.r + kick); }
           else { n.y = b.b; n.vy = Math.max(n.vy, moved.b + kick); }
           hits.push({ n, edge, b });
         }
+        if (offLimits(n.x, n.y)) park(n);
         if (n.x < -4) n.x = W + 4; if (n.x > W + 4) n.x = -4;
         if (n.y < -4) n.y = H + 4; if (n.y > H + 4) n.y = -4;
+      }
+      // keep nodes from settling on top of each other, which is what crumples the web
+      const SEP = 15;
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        for (let j = i + 1; j < nodes.length; j++) {
+          const c = nodes[j];
+          let dx = c.x - a.x, dy = c.y - a.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 === 0 || d2 > SEP * SEP) continue;
+          const d = Math.sqrt(d2), push = ((SEP - d) / SEP) * 0.35;
+          dx /= d; dy /= d;
+          a.x -= dx * push; a.y -= dy * push;
+          c.x += dx * push; c.y += dy * push;
+        }
       }
       // nodes pushed out together are laid out in loose rows, far enough apart
       // that their links stay lines instead of filling in a black patch
@@ -270,6 +302,7 @@ export function BeliefWeb() {
           });
         }
       }
+      for (const n of nodes) if (offLimits(n.x, n.y)) park(n);
       // a shorter page just leaves the gap; a few nodes fade into it, staggered
       if (vacant && toPlace > 0 && frame % 14 === 0) {
         const sy = scrollY / PX;
@@ -299,7 +332,8 @@ export function BeliefWeb() {
       const linked = new Set<string>();
       near.forEach((list, i) => {
         list.sort((a, c) => a[1] - c[1]);
-        for (const [j, d2] of list.slice(0, 3)) {
+        for (const [j, d2] of list.slice(0, 2)) {
+          if (d2 < SEP * SEP) continue;
           const key = i < j ? `${i}-${j}` : `${j}-${i}`;
           if (linked.has(key)) continue;
           linked.add(key);
@@ -328,7 +362,7 @@ export function BeliefWeb() {
       if (pull)
         for (const n of nodes) if (n.fade > 0 && (n.x - mx) ** 2 + (n.y - my) ** 2 < 2500 && clear(mx, my, n.x, n.y)) line(mx, my, n.x, n.y, INK);
       for (const n of nodes) {
-        if (n.fade <= 0 || blocked(n.x, n.y)) continue;
+        if (n.fade <= 0 || blocked(n.x, n.y) || offLimits(n.x, n.y)) continue;
         const lit = n.act > 0.25;
         if (n.core) rect(n.x, n.y, 5, lit ? tone(n.fade, true) : tone(n.fade, false), !lit);
         else rect(n.x, n.y, lit ? 3 : 2, lit ? tone(n.fade, true) : tone(n.fade, false));
