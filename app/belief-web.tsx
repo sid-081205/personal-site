@@ -10,7 +10,7 @@ const ROWS = ".post-list > a, a.project";
 const BLOCK = [".side-nav ul", "main"];
 const PAD = 18 / PX;
 
-type Node = { x: number; y: number; vx: number; vy: number; core: boolean; act: number; seed: number; fade: number };
+type Node = { x: number; y: number; vx: number; vy: number; core: boolean; act: number; seed: number; fade: number; nudge: number };
 type Box = { l: number; t: number; r: number; b: number };
 type Edge = "l" | "r" | "t" | "b";
 
@@ -112,7 +112,7 @@ export function BeliefWeb() {
     const tone = (amount: number, hot: boolean) => pack(mix(paper, hot ? ink : mix(paper, ink, 0.5), Math.max(0, Math.min(1, amount))));
     const toneLight = (amount: number) => pack(mix(paper, mix(paper, ink, 0.25), Math.max(0, Math.min(1, amount))));
     const addNode = (x: number, y: number, core: boolean, fade = 1) =>
-      nodes.push({ x, y, vx: 0, vy: 0, core, act: 0, seed: Math.random() * 100, fade });
+      nodes.push({ x, y, vx: 0, vy: 0, core, act: 0, seed: Math.random() * 100, fade, nudge: 0 });
     // mostly to the right of the text, only sometimes underneath it
     const spot = () => {
       for (let i = 0; i < 8; i++) {
@@ -211,6 +211,7 @@ export function BeliefWeb() {
       const hits: { n: Node; edge: Edge; b: Box }[] = [];
       for (const n of nodes) {
         if (n.fade < 1) n.fade = Math.min(1, n.fade + 0.008);
+        if (n.nudge > 0) { n.vx += 0.34; n.nudge--; }
         const a = noise(n.x * 0.01, n.y * 0.01, t + n.seed * 0.01) * Math.PI * 2;
         n.vx = n.vx * 0.92 + Math.cos(a) * 0.012;
         n.vy = n.vy * 0.92 + Math.sin(a) * 0.012;
@@ -270,28 +271,21 @@ export function BeliefWeb() {
         const right = nodes.filter((n) => n.x > box.r);
         const below = nodes.filter((n) => n.y > box.b && n.x <= box.r);
         const keep = Math.round(right.length * 0.22);
-        for (const n of below.slice(keep)) {
-          n.x = box.r + 4 + Math.random() * Math.max(8, W - box.r - 4);
-          n.y = Math.random() * H;
-          n.vx = n.vy = 0;
-          n.fade = -Math.random() * 0.9;
-        }
+        // shove the surplus out from under the text toward the right
+        for (const n of below.slice(keep)) n.nudge = 26;
       }
-      // a shrinking page opens space: fade a few nodes into it, fewer than sit on the right
-      // the strip the block just gave up; pull nodes up into it so they fade in there
-      if (box && moved.b < -0.2) {
-        const yTop = box.b, yBot = box.b - moved.b;
-        const wide = Math.max(8, box.r - box.l - 16);
-        const have = nodes.filter((n) => n.x > box.l && n.x < box.r && n.y > yTop && n.y < yBot + 24).length;
-        const want = Math.round(Math.max(8, yBot - yTop) * wide / 1400);
-        if (have < want) {
-          const donor = nodes.find((n) => n.fade > 0.5 && n.y > yBot + 18 && n.x < box.r + 30);
-          if (donor) {
-            donor.x = box.l + 8 + Math.random() * wide;
-            donor.y = yTop + 6 + Math.random() * Math.max(8, yBot - yTop - 6);
-            donor.vx = donor.vy = 0;
-            donor.fade = -Math.random() * 1.4;
-          }
+      // the block retreated: the nodes pressed against it spring into the opened space
+      if (box && moved.b < -0.08) {
+        const mid = (box.l + box.r) / 2;
+        for (const n of nodes) {
+          if (n.x < box.l - 4 || n.x > box.r + 16 || n.y < box.b) continue;
+          const dist = n.y - box.b;
+          if (dist > 150) continue;
+          const k = 1 - dist / 150;
+          n.vy += moved.b * 1.6 * k;
+          n.vx += ((n.x - mid) / 70) * k;
+          if (n.vy < -2) n.vy = -2;
+          n.act = Math.max(n.act, k * 0.8);
         }
       }
       // each node keeps only its nearest few neighbours, so a crowd stays readable
