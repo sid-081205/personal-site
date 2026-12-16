@@ -10,7 +10,7 @@ const ROWS = ".post-list > a, a.project";
 const BLOCK = [".side-nav ul", "main"];
 const PAD = 18 / PX;
 
-type Node = { x: number; y: number; vx: number; vy: number; core: boolean; act: number; seed: number };
+type Node = { x: number; y: number; vx: number; vy: number; core: boolean; act: number; seed: number; fade: number };
 type Box = { l: number; t: number; r: number; b: number };
 
 // Improved Perlin noise, roughly [-1, 1].
@@ -88,25 +88,41 @@ export function BeliefWeb() {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let W = 0, H = 0, img: ImageData, buf: Uint32Array;
     let BG = 0, INK = 0, MID = 0, LIGHT = 0;
+    let paper: number[] = [232, 230, 225], ink: number[] = [27, 27, 25];
     const nodes: Node[] = [];
     // `wall` eases towards the measured block so it sweeps nodes out as it grows
     // (wall and goal are in page coordinates; view is wall in window coordinates)
-    let wall: Box | null = null, goal: Box | null = null, view: Box | null = null, slider: Box | null = null, pulse = 0;
+    let wall: Box | null = null, goal: Box | null = null, view: Box | null = null, slider: Box | null = null;
+    let shaped = false;
     let boxes: Box[] = [];
     const mouse = { x: -9999, y: -9999, inside: false, blocked: false };
     let hovered = -1, t = 0, frame = 0, raf = 0, ready = false;
 
     const palette = () => {
       const s = getComputedStyle(document.documentElement);
-      const paper = rgb(s.getPropertyValue("--paper").trim());
-      const ink = rgb(s.getPropertyValue("--ink").trim());
+      paper = rgb(s.getPropertyValue("--paper").trim());
+      ink = rgb(s.getPropertyValue("--ink").trim());
       BG = pack(paper);
       INK = pack(ink);
       MID = pack(mix(paper, ink, 0.5));
       LIGHT = pack(mix(paper, ink, 0.25));
     };
-    const addNode = (x: number, y: number, core: boolean) =>
-      nodes.push({ x, y, vx: 0, vy: 0, core, act: 0, seed: Math.random() * 100 });
+    // fade 0 is invisible (paper), 1 is full ink
+    const tone = (amount: number, hot: boolean) => pack(mix(paper, hot ? ink : mix(paper, ink, 0.5), Math.max(0, Math.min(1, amount))));
+    const toneLight = (amount: number) => pack(mix(paper, mix(paper, ink, 0.25), Math.max(0, Math.min(1, amount))));
+    const addNode = (x: number, y: number, core: boolean, fade = 1) =>
+      nodes.push({ x, y, vx: 0, vy: 0, core, act: 0, seed: Math.random() * 100, fade });
+    // mostly to the right of the text, only sometimes underneath it
+    const spot = () => {
+      for (let i = 0; i < 8; i++) {
+        const right = view && Math.random() < 0.75;
+        const x = right ? view!.r + Math.random() * Math.max(8, W - view!.r) : Math.random() * W;
+        const y = Math.random() * H;
+        const under = view && y > view.b && x < view.r;
+        if (!blocked(x, y) && !(under && Math.random() < 0.75)) return [x, y];
+      }
+      return [Math.random() * W, Math.random() * H];
+    };
     const resize = () => {
       W = Math.max(1, Math.ceil(innerWidth / PX));
       H = Math.max(1, Math.ceil(innerHeight / PX));
@@ -124,7 +140,10 @@ export function BeliefWeb() {
       sync();
     };
     const sync = () => {
-      while (nodes.length < target.current) addNode(Math.random() * W, Math.random() * H, Math.random() < 0.12);
+      while (nodes.length < target.current) {
+        const [x, y] = spot();
+        addNode(x, y, Math.random() < 0.12);
+      }
       if (nodes.length > target.current) nodes.length = target.current;
     };
     const toBox = (r: DOMRect, dy = 0): Box => ({ l: r.left / PX - PAD, t: (r.top + dy) / PX - PAD, r: r.right / PX + PAD, b: (r.bottom + dy) / PX + PAD });
@@ -136,10 +155,9 @@ export function BeliefWeb() {
         const b = toBox(el.getBoundingClientRect(), scrollY);
         g = g ? { l: Math.min(g.l, b.l), t: Math.min(g.t, b.t), r: Math.max(g.r, b.r), b: Math.max(g.b, b.b) } : b;
       }
-      if (g && goal && (Math.abs(g.b - goal.b) > 2 || Math.abs(g.r - goal.r) > 2 || Math.abs(g.l - goal.l) > 2)) pulse = 1;
       goal = g;
       // first load: the block grows down from its top edge
-      if (g && !wall) { wall = { ...g, b: g.t }; pulse = 1; }
+      if (g && !wall) wall = { ...g, b: g.t };
       const s = document.querySelector(".density");
       slider = s ? toBox(s.getBoundingClientRect()) : null;
     };
@@ -154,10 +172,6 @@ export function BeliefWeb() {
       }
       boxes = [view, slider].filter(Boolean) as Box[];
       return moved;
-    };
-    const edge = (b: Box, c: number) => {
-      for (let x = b.l | 0; x <= b.r; x += 3) { plot(x, b.t, c); plot(x, b.b, c); }
-      for (let y = b.t | 0; y <= b.b; y += 3) { plot(b.l, y, c); plot(b.r, y, c); }
     };
     const blocked = (x: number, y: number) => boxes.some((b) => x > b.l && x < b.r && y > b.t && y < b.b);
 
@@ -188,13 +202,13 @@ export function BeliefWeb() {
       sync();
       measure();
       const moved = ease();
-      pulse *= 0.97;
       t += 0.004;
       frame++;
       const R = Math.min(W, H) * 0.12, R2 = R * R;
       const mx = mouse.x / PX, my = mouse.y / PX;
       const pull = mouse.inside && !mouse.blocked;
       for (const n of nodes) {
+        if (n.fade < 1) n.fade = Math.min(1, n.fade + 0.008);
         const a = noise(n.x * 0.01, n.y * 0.01, t + n.seed * 0.01) * Math.PI * 2;
         n.vx = n.vx * 0.92 + Math.cos(a) * 0.012;
         n.vy = n.vy * 0.92 + Math.sin(a) * 0.012;
@@ -219,6 +233,37 @@ export function BeliefWeb() {
         if (n.x < -4) n.x = W + 4; if (n.x > W + 4) n.x = -4;
         if (n.y < -4) n.y = H + 4; if (n.y > H + 4) n.y = -4;
       }
+      // once the opening push has settled, move the surplus from under the text over to the right
+      const box = view;
+      if (!shaped && box && frame > 90 && nodes.length >= target.current) {
+        shaped = true;
+        const right = nodes.filter((n) => n.x > box.r);
+        const below = nodes.filter((n) => n.y > box.b && n.x <= box.r);
+        const keep = Math.round(right.length * 0.22);
+        for (const n of below.slice(keep)) {
+          n.x = box.r + 4 + Math.random() * Math.max(8, W - box.r - 4);
+          n.y = Math.random() * H;
+          n.vx = n.vy = 0;
+          n.fade = -Math.random() * 0.9;
+        }
+      }
+      // a shrinking page opens space: fade a few nodes into it, fewer than sit on the right
+      // the strip the block just gave up; pull nodes up into it so they fade in there
+      if (box && moved.b < -0.2) {
+        const yTop = box.b, yBot = box.b - moved.b;
+        const wide = Math.max(8, box.r - box.l - 16);
+        const have = nodes.filter((n) => n.x > box.l && n.x < box.r && n.y > yTop && n.y < yBot + 24).length;
+        const want = Math.round(Math.max(8, yBot - yTop) * wide / 1400);
+        if (have < want) {
+          const donor = nodes.find((n) => n.fade > 0.5 && n.y > yBot + 18 && n.x < box.r + 30);
+          if (donor) {
+            donor.x = box.l + 8 + Math.random() * wide;
+            donor.y = yTop + 6 + Math.random() * Math.max(8, yBot - yTop - 6);
+            donor.vx = donor.vy = 0;
+            donor.fade = -Math.random() * 1.4;
+          }
+        }
+      }
       const edges: [number, number, number][] = [];
       for (let i = 0; i < nodes.length; i++)
         for (let j = i + 1; j < nodes.length; j++) {
@@ -237,20 +282,22 @@ export function BeliefWeb() {
 
       buf.fill(BG);
       for (const [i, j, d] of edges) {
-        const a = nodes[i], b = nodes[j], lit = Math.min(a.act, b.act) > 0.25;
-        if (d < 0.55) line(a.x, a.y, b.x, b.y, lit ? INK : MID, lit ? 0 : 2);
-        else line(a.x, a.y, b.x, b.y, LIGHT, 5);
+        const a = nodes[i], b = nodes[j];
+        const f = Math.min(a.fade, b.fade);
+        if (f <= 0) continue;
+        const lit = Math.min(a.act, b.act) > 0.25;
+        if (d < 0.55) line(a.x, a.y, b.x, b.y, lit ? tone(f, true) : tone(f, false), lit ? 0 : 2);
+        else line(a.x, a.y, b.x, b.y, toneLight(f), 5);
       }
       if (pull)
-        for (const n of nodes) if ((n.x - mx) ** 2 + (n.y - my) ** 2 < 2500 && clear(mx, my, n.x, n.y)) line(mx, my, n.x, n.y, INK);
+        for (const n of nodes) if (n.fade > 0 && (n.x - mx) ** 2 + (n.y - my) ** 2 < 2500 && clear(mx, my, n.x, n.y)) line(mx, my, n.x, n.y, INK);
       for (const n of nodes) {
-        if (blocked(n.x, n.y)) continue;
+        if (n.fade <= 0 || blocked(n.x, n.y)) continue;
         const lit = n.act > 0.25;
-        if (n.core) rect(n.x, n.y, 5, lit ? INK : MID, !lit);
-        else rect(n.x, n.y, lit ? 3 : 2, lit ? INK : MID);
+        if (n.core) rect(n.x, n.y, 5, lit ? tone(n.fade, true) : tone(n.fade, false), !lit);
+        else rect(n.x, n.y, lit ? 3 : 2, lit ? tone(n.fade, true) : tone(n.fade, false));
       }
       if (pull) rect(mx, my, 5, INK);
-      if (view && pulse > 0.08) edge(view, pulse > 0.4 ? INK : MID);
       ctx.putImageData(img, 0, 0);
     };
     const loop = () => { step(); raf = requestAnimationFrame(loop); };
