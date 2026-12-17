@@ -10,8 +10,10 @@ export function Header() {
   const [theme, setTheme] = useState<"light" | "dark" | null>(null);
 
   useEffect(() => {
-    const stored = document.documentElement.dataset.theme as "light" | "dark" | undefined;
-    setTheme(stored ?? "dark");
+    const stored = localStorage.getItem("theme");
+    const next = stored === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    setTheme(next);
   }, []);
 
   function toggle() {

@@ -1,21 +1,5 @@
-:root {
-  color-scheme: light;
-  --paper: #e8e6e1;
-  --ink: #1b1b19;
-  --link: #000000;
-  --muted: #77746d;
-  --subtle: #57544e;
-  --rule: #d3d0c9;
-  --quote-rule: #c4c0b8;
-  --quote-ink: #44423d;
-  --code-paper: #dedbd5;
-
-  /* Spacing ladder: within a group < between items < before a section */
-  --space-tight: 12px;
-  --space-item: 20px;
-  --space-section: 48px;
-}
-
+/* Dark is the default, including when no theme attribute is set. */
+:root,
 html[data-theme="dark"] {
   color-scheme: dark;
   --paper: #0a0a0a;
@@ -27,6 +11,24 @@ html[data-theme="dark"] {
   --quote-rule: #404040;
   --quote-ink: #d4d4d4;
   --code-paper: #171717;
+
+  /* Spacing ladder: within a group < between items < before a section */
+  --space-tight: 12px;
+  --space-item: 20px;
+  --space-section: 48px;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --paper: #e8e6e1;
+  --ink: #1b1b19;
+  --link: #000000;
+  --muted: #77746d;
+  --subtle: #57544e;
+  --rule: #d3d0c9;
+  --quote-rule: #c4c0b8;
+  --quote-ink: #44423d;
+  --code-paper: #dedbd5;
 }
 
 * { box-sizing: border-box; }

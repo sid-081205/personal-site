@@ -39,7 +39,7 @@ public/                 Images (avatar is public/sid-cartoon.png)
 
 ## Style rules
 
-- Minimal, black and white, dark mode by default (light via the ☀ toggle). Colours are CSS variables at the top of `globals.css`; dark values are under `html[data-theme="dark"]`.
+- Minimal, black and white, dark mode by default (light via the ☀ toggle). Colours are CSS variables at the top of `globals.css`. `:root` is the dark palette, so the page stays black even with no theme attribute. Light colours live under `html[data-theme="light"]`. `<html>` is server-rendered with `data-theme="dark"` so a reload cannot fall back to light.
 - Body is Inter 14px (15px on phones) in a 480px column. Section pages open with `<h2 className="page-title">`, optionally followed by `<p className="page-intro">`.
 - Every page shares the same left text edge and the same gaps between title, intro and list. Reuse existing classes rather than adding new spacing.
 - Lists of links use the hover overlay pattern (`.post-list > a`, `a.project`): grey panel fades in, siblings dim. Hover effects go inside `@media (hover: hover)` so they don't stick on touchscreens.
